@@ -1,11 +1,10 @@
 /* generic communication for simplewalker 
-MessageBox are boxes that hold generic messages, to be used by generic communicators. Subclassed into specific messages.
+MessageInbox and MessageOutbox have generic InboxInterface or OutboxInterface
+    and templated message type.
 Communicator is interface class, subclassed into different communications methods
 October 2022
 TODO:
     there's gotta be a better (safer?) way to do this char setting stuff
-        char* for data_start in MessageBoxInterface?
-    Split MessageBoxInterface into interface classes for inbox and outbox
     smart pointers
     automatic msg_ID without having it in message data
     decide between msg_len and SIZE
@@ -24,17 +23,27 @@ using std::deque, std::string, std::to_string;
 
 class Communicator;
 
-class MessageBoxInterface {
+class InboxInterface {
 public:
-    Communicator &comm;
-    MessageBoxInterface(int16_t _msgID, size_t _msg_len, Communicator &communicator) :
+    InboxInterface(int16_t _msgID, size_t _msg_len, Communicator &communicator) :
         comm(communicator), msgID(_msgID), msg_len(_msg_len) {}
+    Communicator &comm;
     const int16_t msgID;
     const size_t msg_len;
     virtual void set_message(deque<char>::iterator data_start, deque<char>::iterator data_end) = 0;
     virtual void clear() = 0;
     virtual int num_available() { return 0;}
-    virtual ~MessageBoxInterface() = default;
+    virtual ~InboxInterface() = default;
+};
+
+class OutboxInterface {
+public:
+    OutboxInterface(int16_t _msgID, size_t _msg_len, Communicator &communicator) :
+        comm(communicator), msgID(_msgID), msg_len(_msg_len) {}
+    Communicator &comm;
+    const int16_t msgID;
+    const size_t msg_len;
+    virtual ~OutboxInterface() = default;
 };
 
 
@@ -42,10 +51,10 @@ public:
 class Communicator {
 protected:
     unsigned int num_bad_bytes_out_;
-    std::vector<MessageBoxInterface *> inboxes;
+    std::vector<InboxInterface *> inboxes;
     std::string name_;
     deque<char> instream;
-    MessageBoxInterface *parse_buffer_inbox();
+    InboxInterface *parse_buffer_inbox();
     virtual bool receive_bytes() = 0; // implement rx. called by receive_messages(). false means no data was read.
 public:
     std::vector<uint8_t> unexpected_bytes_in;
@@ -55,27 +64,27 @@ public:
     : num_bad_bytes_out_(0), inboxes(), name_(_name), instream(), unexpected_bytes_in(),
       num_bad_bytes_out(num_bad_bytes_out_), name(name_) {}
 
-    bool add_inbox(MessageBoxInterface *new_inbox);
-    inline const std::vector<MessageBoxInterface *> &get_inboxes() const {return inboxes;}
+    bool add_inbox(InboxInterface *new_inbox);
+    inline const std::vector<InboxInterface *> &get_inboxes() const {return inboxes;}
     bool id_is_registered(int16_t query_id) const;
-    MessageBoxInterface *get_inbox(int16_t query_id) const;
+    InboxInterface *get_inbox(int16_t query_id) const;
     void clear_all_messages();
     void flush_message_queue(int num_to_discard = 3, bool print_wait_message = false);
     void print_unexpected_bytes(bool do_ascii = true);
     void receive_messages();
-    virtual int send(const MessageBoxInterface &outbox, const char *data_start) = 0; //return 0 on success
+    virtual int send(const OutboxInterface &outbox, const char *data_start) = 0; //return 0 on success
     virtual ~Communicator() = default;
 };
 
 
 template <typename T, unsigned skip_every = 0>
-class MessageInbox : public MessageBoxInterface {
+class MessageInbox : public InboxInterface {
 protected:
     deque<T> messages;
     Communicator *fwd_target;
 public:
     MessageInbox(int16_t _msgID, Communicator &communicator, Communicator *forward_to = nullptr)
-        : MessageBoxInterface(_msgID, SIZE, communicator), messages(), fwd_target(forward_to)  {
+        : InboxInterface(_msgID, SIZE, communicator), messages(), fwd_target(forward_to)  {
         if (!comm.add_inbox(this)) {throw std::invalid_argument("message ID already registered");}
         if (fwd_target == &communicator) {throw std::invalid_argument("Communicator can't forward to itself");}
     }
@@ -93,7 +102,8 @@ public:
             message_out = messages.back();
             messages.pop_back();
             if (fwd_target) {
-                fwd_target->send(*this, (const char *)(&message_out));
+                OutboxInterface fwd_outbox(msgID, msg_len, comm);
+                fwd_target->send(fwd_outbox, (const char *)(&message_out));
             }
             return num_available();
         }
@@ -119,21 +129,12 @@ public:
 
 
 template <typename T>
-class MessageOutbox : public MessageBoxInterface {
+class MessageOutbox : public OutboxInterface {
 public:
     T message;
     MessageOutbox(const int16_t _msgID, Communicator &communicator)
-            : MessageBoxInterface(_msgID, SIZE, communicator), message({}) {}
+            : OutboxInterface(_msgID, SIZE, communicator), message({}) {}
     int send() {return comm.send(*this, (char*)&message);}
-    // set_message is included for inheritance, but better to just directly set MessageOutbox.message
-    void set_message(deque<char>::iterator data_start, deque<char>::iterator data_end) override {
-        if (data_end - data_start != SIZE)
-            throw std::logic_error("OUTBOX ERROR: size=" + to_string(SIZE) + " data size=" + to_string(data_end - data_start));
-        for (int i = 0; i<SIZE; i++) {
-            ((char*)&message)[i] = *(data_start + i);
-        }
-    }
-    void clear() override {message = T();}
     ~MessageOutbox() override = default;
     inline constexpr static int SIZE = sizeof(T) / sizeof(char);
 };
@@ -142,7 +143,7 @@ public:
 class LoopbackCommunicator : public Communicator {
 public:
     explicit LoopbackCommunicator(const std::string &name) : Communicator(name) {}
-    int send(const MessageBoxInterface &outbox, const char *data_start) override {
+    int send(const OutboxInterface &outbox, const char *data_start) override {
         for (size_t i=0; i < outbox.msg_len; i++)
             instream.push_back(*(data_start+i));
         return 0;  // success

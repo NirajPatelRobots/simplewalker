@@ -23,7 +23,7 @@ public:
     void stop_server();
     bool is_connected() const;
     inline bool receive_bytes() override;
-    int send(const MessageBoxInterface &outbox, const char *data_start) override; //return 0 on success
+    int send(const OutboxInterface &outbox, const char *data_start) override; //return 0 on success
 };
 
 
