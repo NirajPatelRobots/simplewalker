@@ -18,14 +18,22 @@ bool Communicator::add_inbox(InboxInterface *new_inbox) {
     inboxes.push_back(new_inbox); return true;
 }
 
+inline uint16_t two_bytes(const deque<char> &instream, unsigned idx) {
+    return ((uint8_t)instream.at(idx) 
+            + ((uint16_t)((uint8_t)instream.at(idx + 1)) << 8));
+}
+
 void Communicator::receive_messages() {
     if (!receive_bytes()) {
         return;
     }
     InboxInterface *inbox = parse_buffer_inbox();
-    while (inbox && instream.size() >= inbox->msg_len) {
-        inbox->set_message(instream.begin(), instream.begin() + inbox->msg_len);
-        for (unsigned i = 0; i < inbox->msg_len; i++) {
+    while (inbox && instream.size() >= inbox->msg_len
+            && instream.size() >= two_bytes(instream, 2)) {
+        uint16_t payload_len = two_bytes(instream, 2);
+        // TODO what if payload_len != inbox->msg_len
+        inbox->set_message(instream.begin() + HEADER_SIZE, instream.begin() + inbox->msg_len);
+        for (unsigned i = 0; i < payload_len && !instream.empty(); i++) {
             instream.pop_front();
         }
         inbox = parse_buffer_inbox();
@@ -33,10 +41,13 @@ void Communicator::receive_messages() {
 }
 
 InboxInterface* Communicator::parse_buffer_inbox() {
-    if (instream.size() < 2) return nullptr;
-    uint16_t ID = ((uint8_t)instream.at(0) + ((uint16_t)((uint8_t)instream.at(1)) << 8));
-    InboxInterface* inbox = get_inbox(ID);
-    if (!inbox) {
+    InboxInterface* inbox = nullptr;
+    while (instream.size() >= HEADER_SIZE) {
+        uint16_t ID = two_bytes(instream, 0);
+        inbox = get_inbox(ID);
+        if (inbox) {
+            break;
+        }
         unexpected_bytes_in.push_back(instream.at(0));
         instream.pop_front();
     }

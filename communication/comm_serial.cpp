@@ -19,9 +19,9 @@ bool SerialCommunicator::receive_bytes() {
     return true;
 }
 
-int SerialCommunicator::send(const OutboxInterface &outbox, const char *data_start) {
+int SerialCommunicator::send(const OutboxInterface &outbox) {
     for (unsigned i = 0; i < outbox.msg_len; i++) {
-        serialPutchar(serialfile, data_start[i]);
+        serialPutchar(serialfile, outbox.header_start()[i]);
     }
     return 0;
 }
