@@ -19,7 +19,7 @@ int main() {
                                                * (CONTROL_STATE_SKIP_EVERY + 1));  // downsample for display
     auto timer = make_unique<CommTimer>(timestep_us, 2 * timestep_us);
     unique_ptr<SerialCommunicator> controller_comm(new SerialCommunicator(string("Controller_serial")));
-    MessageInbox<ControlStateMsg, CONTROL_STATE_SKIP_EVERY> controlInbox(ControlStateMsgID, *controller_comm);
+    MessageInbox<ControlStateMsg> controlInbox(ControlStateMsgID, *controller_comm);
     unique_ptr<ControlStateMsg> controlState{new ControlStateMsg({})};
     MessageInbox<ControlInfoMsg> controlInfoInbox(ControlInfoMsgID, *controller_comm);
     unique_ptr<ControlInfoMsg> controlInfo{new ControlInfoMsg({})};

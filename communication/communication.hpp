@@ -5,16 +5,15 @@ Communicator is interface class, subclassed into different communications method
 October 2022
 TODO:
     what if payload_len != inbox->msg_len
-    Way to disable forwarding from inbox? Derived class? Template?
     there's gotta be a better (safer?) way to do this char setting stuff
     custom exception, build option for removing exceptions
+    Way of reporting errors besides cout
 */
 #ifndef SIMPLEWALKER_COMM_HPP
 #define SIMPLEWALKER_COMM_HPP
 
 #include <cassert>
 #include <deque>
-#include <string>
 #include <iostream>
 #include <vector>
 #include "stdint.h"
@@ -78,36 +77,21 @@ public:
 };
 
 
-template <typename T, unsigned skip_every = 0>
+template <typename T>
 class MessageInbox : public InboxInterface {
 protected:
     deque<T> messages;
-    Communicator *fwd_target;
 public:
-    MessageInbox(int16_t _msgID, Communicator &communicator, Communicator *forward_to = nullptr)
-        : InboxInterface(_msgID, BODY_SIZE + HEADER_SIZE, communicator), messages(), fwd_target(forward_to) {
+    MessageInbox(int16_t _msgID, Communicator &communicator)
+        : InboxInterface(_msgID, BODY_SIZE + HEADER_SIZE, communicator), messages() {
         if (!comm.add_inbox(this)) {throw std::invalid_argument("message ID already registered");}
-        if (fwd_target == &communicator) {throw std::invalid_argument("Communicator can't forward to itself");}
     }
     /* sets message_out if a message is available.
     Returns the number of messages available after the set, return < 0 is failure */
     int get_newest(T &message_out) {
-        static unsigned skip_counter = 0;
-        while (num_available() > 0 && skip_counter++ < skip_every) {
-            messages.pop_front();
-        }
-        if (skip_counter > skip_every) {
-            skip_counter = 0;
-        }
         if (num_available() > 0) {
             message_out = messages.back();
             messages.pop_back();
-            if (fwd_target) {
-                // TODO
-                // unique_ptr<MessageOutbox<T>> fwd_outbox;   fwd_outbox = make_unique(_msgID, forward_to);
-                // fwd_outbox->message = message_out;
-                // fwd_outbox->send();
-            }
             return num_available();
         }
         return -1;
@@ -142,6 +126,7 @@ public:
         assert(this->interface.header_start() + HEADER_SIZE == (char*)(&(this->message)));
     }
     int send() {return comm.send(interface);}
+    int send(const T &message_value) {message = message_value; return send();}
     const constexpr static size_t BODY_SIZE = sizeof(T) / sizeof(char);
 };
 

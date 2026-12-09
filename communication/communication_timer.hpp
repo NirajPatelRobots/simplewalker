@@ -19,8 +19,8 @@ long count_us(chrono::duration<Rep, Period> duration) {
 }
 
 
-template<typename T, unsigned skip_every>
-int64_t listen_timeout(MessageInbox<T, skip_every> &inbox, int64_t wait_us,
+template<typename T>
+int64_t listen_timeout(MessageInbox<T> &inbox, int64_t wait_us,
                         chrono::microseconds increment_us = MAX_LISTEN_INTERVAL) {
     const time_point start_point = chrono::steady_clock::now();
     time_point sleep_target = start_point;
@@ -69,8 +69,8 @@ public:
             print_stdout(true)
     {}
 
-    template<typename T, unsigned skip_every>
-    void wait_receive_message(MessageInbox<T, skip_every> &inbox, T &message) {
+    template<typename T>
+    void wait_receive_message(MessageInbox<T> &inbox, T &message) {
         if (inbox.num_available()) {
             if (inbox.num_available() > 1 && print_stdout)
                 std::cout << "Clearing " << inbox.num_available() << " messages stored before wait\n";
