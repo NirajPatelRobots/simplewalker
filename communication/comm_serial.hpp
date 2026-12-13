@@ -18,7 +18,7 @@ public:
     explicit SerialCommunicator(string _name);
     bool is_connected() const {return is_connected_;}
     bool receive_bytes() override;
-    int send(const MessageBoxInterface &outbox, const char *data_start) override; //return 0 on success
+    int send(const OutboxInterface &outbox) override; //return 0 on success
     ~SerialCommunicator() override;
     void clear_buffer();
 };

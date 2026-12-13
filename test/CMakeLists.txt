@@ -31,7 +31,6 @@ gtest_discover_tests(unittest_rotation)
 
 add_executable(unittest_basic_communication
         unittests/unittest_basic_communication.cpp)
-target_include_directories(unittest_basic_communication PUBLIC ../communication)
 target_link_libraries(unittest_basic_communication BasicCommunication GTest::gtest_main)
 gtest_discover_tests(unittest_basic_communication)
 

@@ -92,9 +92,9 @@ void TCPCommunicator::stop_server() {
     state->disconnect();
 }
 
-int TCPCommunicator::send(const MessageBoxInterface &outbox, const char *data_start) {
+int TCPCommunicator::send(const OutboxInterface &outbox) {
     if (is_connected()) {
-        if (write(state->socket_desc, data_start, outbox.msg_len) == (ssize_t)outbox.msg_len)
+        if (write(state->socket_desc, outbox.header_start(), outbox.msg_len) == (ssize_t)outbox.msg_len)
             return 0;
         std::cerr << "TCP Send: Wrong number of bytes written\n";
         return 1;

@@ -2,8 +2,8 @@
 #include "pico/stdlib.h"
 
 
-int PicoCommunication::send(const MessageBoxInterface &outbox, const char *data_start) {
-    stdio_put_string(data_start, outbox.msg_len, false, false);
+int PicoCommunication::send(const OutboxInterface &outbox) {
+    stdio_put_string(outbox.header_start(), outbox.msg_len, false, false);
     stdio_flush();
     return 0;
 }
