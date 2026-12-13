@@ -189,3 +189,18 @@ TEST_F(BasicCommunicationTest, LoopbackReceiveMultiple) {
     EXPECT_EQ(0, received_message.num_animals);
     EXPECT_FALSE(received_message.has_electricity);
 }
+
+TEST_F(BasicCommunicationTest, LoopbackString) {
+    MessageInbox<test_struct_1> test_inbox_1(test_ID_1, *loopback_comm);   // should ignore this
+    StrInbox strInbox(COMM_STDOUT, *loopback_comm);
+    std::string received_str;
+    for (const std::string example_text : {"Hello. I am a robot. Beep beep.", ""}) {
+        EXPECT_EQ(2, loopback_comm->get_inboxes().size());
+        ASSERT_EQ(0, loopback_comm->sendStr(COMM_STDOUT, example_text));
+        loopback_comm->receive_messages();
+        EXPECT_EQ(0, test_inbox_1.num_available());
+        ASSERT_EQ(1, strInbox.num_available());
+        EXPECT_EQ(0, strInbox.get_newest(received_str));
+        EXPECT_EQ(example_text, received_str);
+    }
+}

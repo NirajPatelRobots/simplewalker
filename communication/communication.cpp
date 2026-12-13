@@ -31,8 +31,9 @@ void Communicator::receive_messages() {
     while (inbox && instream.size() >= inbox->msg_len
             && instream.size() >= two_bytes(instream, 2)) {
         uint16_t payload_len = two_bytes(instream, 2);
-        // TODO what if payload_len != inbox->msg_len
-        inbox->set_message(instream.begin() + HEADER_SIZE, instream.begin() + inbox->msg_len);
+        if (payload_len == inbox->msg_len || inbox->msg_len == HEADER_SIZE) {
+            inbox->set_message(instream.begin() + HEADER_SIZE, instream.begin() + payload_len);
+        }
         for (unsigned i = 0; i < payload_len && !instream.empty(); i++) {
             instream.pop_front();
         }
@@ -80,4 +81,30 @@ void Communicator::print_unexpected_bytes(bool do_ascii) {
             for (uint8_t &bad_byte : unexpected_bytes_in) std::cout << " " << (char)(bad_byte);
         std::cout << std::dec << std::endl;
     }
+}
+
+
+int Communicator::sendStr(int16_t msgID, std::string_view str) {
+    OutboxInterface interface(msgID, str.size() + HEADER_SIZE);
+    std::string strout;
+    strout.reserve(str.size() + HEADER_SIZE);
+    strout.resize(HEADER_SIZE); // Space to construct OutboxInterface in the first bytes of strout
+    new((OutboxInterface*)strout.data()) OutboxInterface(msgID, str.size() + HEADER_SIZE);
+    strout += str;
+    return send(*reinterpret_cast<OutboxInterface*>(strout.data()));
+}
+
+
+int StrInbox::get_newest(std::string &rx_str) {
+    if (num_available() > 0) {
+        rx_str = std::move(messages.back());
+        messages.pop_back();
+        return num_available();
+    }
+    return -1;
+}
+
+
+void StrInbox::set_message(deque<char>::iterator data_start, deque<char>::iterator data_end) {
+    messages.emplace_back(data_start, data_end);
 }
